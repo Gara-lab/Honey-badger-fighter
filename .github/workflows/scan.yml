@@ -1,0 +1,27 @@
+name: scan
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: trade-log
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run scanner.py
+        run: python3 scanner.py
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      - name: Commit trade_log.csv
+        if: always()
+        run: |
+          git config user.name "rabbit-bot"
+          git config user.email "rabbit-bot@users.noreply.github.com"
+          if [ -f trade_log.csv ]; then git add trade_log.csv; fi
+          git diff --cached --quiet || (git commit -m "scan: update trade_log" && git push)
